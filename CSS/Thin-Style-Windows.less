@@ -545,13 +545,12 @@ body[for="html-export"] {
         font-family: var(--fig-font-family);
     }
 
-    // 让显式设置为行内显示的图片容器参与同行排列
-    .img:has(> img[style*="display:inline"]) {
-        display: inline;
+    .img.img-inline {
+        display: inline-block;
         margin: 0;
     }
 
-    table > caption, figcaption, fig {
+    table > caption, figcaption, fig, .img-caption {
         font-family: var(--fig-font-family);
         font-size: calc(var(--fig-fontsize) * 1px) !important;
         font-weight: 900;
@@ -576,7 +575,7 @@ body[for="html-export"] {
         margin-bottom: 8px;
     }
 
-    figcaption::before, fig::before {
+    figcaption::before, fig::before, .img-caption::before {
         counter-increment: fig_num;
         content: "Fig " counter(header_two) "-" counter(fig_num) ".";
         word-spacing: 0px !important;

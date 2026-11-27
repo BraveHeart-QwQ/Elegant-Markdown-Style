@@ -202,7 +202,7 @@
      */
     onDidParseMarkdown: async function (html: string): Promise<string> {
         class HtmlProcessor {
-            private static readonly RE_IMG_ANY = /<img([^>]*)>/g;
+            private static readonly RE_IMG_ANY = /<img\b((?:[^"'<>]|"[^"]*"|'[^']*')*)>/gi;
             private static readonly RE_P_FIGURE = /<p>(<div class=img>(?:[\s\S]*?)<\/div>)<\/p>/g;
             private static readonly RE_TABLE_SPAN = /<p([^>]*)>([\s\S]*?)<span([^>]*)><\/span><\/p>\s*\n?(<table[\s\S]*?<\/table>)/g;
             private static readonly RE_CALLOUT_MARK = /(<blockquote[^>]*>)((?:(?!<\/blockquote>)[\s\S])*?<p[^>]*>)<span data-co="([^"]+)"><\/span>(?:<br[\t ]*\/?>[ \t]*\n?)?/g;
@@ -266,16 +266,23 @@
             }
 
             private injectImageCaptions(html: string): string {
-                // 将所有 <img> 包装为 <div class=img>，有 image-title 的额外添加 <figcaption>
                 HtmlProcessor.RE_IMG_ANY.lastIndex = 0;
-                html = html.replace(HtmlProcessor.RE_IMG_ANY, (_, attrs: string) => {
-                    const m = / image-title="([^"]*)"/.exec(attrs);
-                    if (m) {
-                        const title = m[1]!;
-                        const cleanAttrs = attrs.replace(/ image-title="[^"]*"/, '');
-                        return `<div class=img><img${cleanAttrs}><figcaption>${title}</figcaption></div>`;
+                html = html.replace(HtmlProcessor.RE_IMG_ANY, (image: string, attrs: string) => {
+                    const caption = /\simage-title="([^"]*)"/.exec(attrs);
+                    const cleanImage = caption ? image.replace(caption[0], '') : image;
+                    const style = /\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+                    const inline = /(?:^|;)\s*display\s*:\s*inline(?:-(?:block|flex|grid|table))?\s*(?:!important\s*)?(?:;|$)/i
+                        .test(style?.[1] ?? style?.[2] ?? '');
+
+                    // Keep inline images inside the paragraph when the browser parses the HTML.
+                    if (inline) {
+                        return caption
+                            ? `<span class="img img-inline">${cleanImage}<span class="img-caption">${caption[1]}</span></span>`
+                            : cleanImage;
                     }
-                    return `<div class=img><img${attrs}></div>`;
+                    return caption
+                        ? `<div class=img>${cleanImage}<figcaption>${caption[1]}</figcaption></div>`
+                        : `<div class=img>${image}</div>`;
                 });
                 // 解除 <p><div class=img>...</div></p> 的多余包装
                 HtmlProcessor.RE_P_FIGURE.lastIndex = 0;
